@@ -14,9 +14,20 @@ export interface FamilyPhoto {
 
 export type PortraitCutStyle = 'smart-cutout' | 'soft-halo' | 'gold-medallion' | 'polaroid-card';
 
-export type SceneThemeId = 'courtyard' | 'studio-red' | 'fireworks';
+export type SceneThemeId =
+  | 'courtyard'
+  | 'studio-red'
+  | 'fireworks'
+  | 'reunion-feast'
+  | 'guochao-ink'
+  | 'snow-plum';
 
-export type PosterThemeId = 'magazine-red' | 'warm-polaroid';
+export type PosterThemeId =
+  | 'magazine-red'
+  | 'warm-polaroid'
+  | 'calendar-2027'
+  | 'cinema-film'
+  | 'paper-cut';
 
 export interface StudioLayer {
   photoId: string;

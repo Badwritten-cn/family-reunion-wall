@@ -45,10 +45,21 @@ interface PortraitStudioModalProps {
   onClose: () => void;
 }
 
-const SCENE_OPTIONS: { id: SceneThemeId; name: string; desc: string }[] = [
-  { id: 'courtyard', name: '🏮 红灯笼小院', desc: '暖光灯笼与木廊，年味最浓' },
-  { id: 'studio-red', name: '📸 复古中国红', desc: '经典影楼红幕布，长辈最爱' },
-  { id: 'fireworks', name: '🎆 除夕烟花夜', desc: '跨年烟花露台，浪漫喜庆' },
+const SCENE_OPTIONS: { id: SceneThemeId; name: string; desc: string; swatch: string }[] = [
+  { id: 'courtyard', name: '🏮 红灯笼小院', desc: '暖光灯笼与木廊', swatch: 'from-[#8E1B17] to-[#E09B4B]' },
+  { id: 'reunion-feast', name: '🥟 年夜饭圆桌', desc: '围坐红桌热气团圆', swatch: 'from-[#6D1812] to-[#D94B2B]' },
+  { id: 'guochao-ink', name: '🏔️ 国潮山水', desc: '青绿江山鎏金祥云', swatch: 'from-[#EFE0C2] to-[#2B665F]' },
+  { id: 'snow-plum', name: '❄️ 瑞雪梅花窗', desc: '冬日飞雪红梅暖灯', swatch: 'from-[#223650] to-[#C83B35]' },
+  { id: 'studio-red', name: '📸 复古中国红', desc: '经典影楼烫金红幕', swatch: 'from-[#B8251E] to-[#F2CE7A]' },
+  { id: 'fireworks', name: '🎆 除夕烟花夜', desc: '跨年烟花浪漫露台', swatch: 'from-[#1B1C3A] to-[#FF9B54]' },
+];
+
+const POSTER_OPTIONS: { id: PosterThemeId; name: string; desc: string; swatch: string }[] = [
+  { id: 'magazine-red', name: '📖 红金杂志封面', desc: '大红烫金贺岁特刊', swatch: 'from-[#A51D17] to-[#E8BE67]' },
+  { id: 'calendar-2027', name: '🗓️ 2027 传家挂历', desc: '内置丁未春节正月历', swatch: 'from-[#B3211A] to-[#FFF2D4]' },
+  { id: 'cinema-film', name: '🎬 复古电影胶片', desc: '黑金齿孔影院台词风', swatch: 'from-[#161413] to-[#D8AE5E]' },
+  { id: 'paper-cut', name: '🧧 新春剪纸窗花', desc: '宣纸红纹圆窗花相框', swatch: 'from-[#FBF2E3] to-[#C3211B]' },
+  { id: 'warm-polaroid', name: '🎞️ 暖光拍立得墙', desc: '温馨米白倾角相片墙', swatch: 'from-[#FAF2E6] to-[#C9963B]' },
 ];
 
 const STYLE_OPTIONS: { id: PortraitCutStyle; label: string }[] = [
@@ -172,6 +183,7 @@ export function PortraitStudioModal({
             theme: posterTheme,
             familyTitle,
             subtitle,
+            distanceNote,
           });
           if (!cancelled) setPreviewUrl(canvas.toDataURL('image/jpeg', 0.82));
         }
@@ -335,6 +347,7 @@ export function PortraitStudioModal({
               theme: posterTheme,
               familyTitle,
               subtitle,
+              distanceNote,
             })
           : await renderGroupPortraitCanvas({
               photos,
@@ -598,19 +611,21 @@ export function PortraitStudioModal({
                         自动排位
                       </button>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-2">
                       {SCENE_OPTIONS.map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
                           onClick={() => setScene(opt.id)}
-                          className={`rounded-xl border-2 px-2 py-2 text-center text-xs font-bold transition ${
+                          className={`rounded-xl border-2 p-2 text-left transition ${
                             scene === opt.id
                               ? 'border-[#B8251E] bg-[#FFF0EE] text-[#9F1D18]'
                               : 'border-[#EAD9C8] bg-white text-[#4A3830]'
                           }`}
                         >
-                          {opt.name}
+                          <div className={`mb-1.5 h-2.5 w-full rounded-full bg-gradient-to-r ${opt.swatch}`} />
+                          <div className="text-xs font-black">{opt.name}</div>
+                          <div className="mt-0.5 text-[10px] opacity-75">{opt.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -924,33 +939,25 @@ export function PortraitStudioModal({
               ) : (
                 <div>
                   <span className="mb-2 block text-xs font-bold text-[#7D665B]">
-                    选择团圆照片墙海报版式（1 秒免排版）
+                    选择团圆照片墙海报版式（共 5 套 · 1 秒免排版）
                   </span>
                   <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPosterTheme('magazine-red')}
-                      className={`rounded-xl border-2 p-3 text-left ${
-                        posterTheme === 'magazine-red'
-                          ? 'border-[#B8251E] bg-[#FFF0EE] text-[#9F1D18]'
-                          : 'border-[#EAD9C8] bg-white'
-                      }`}
-                    >
-                      <div className="text-sm font-black">📖 红金杂志封面</div>
-                      <div className="mt-1 text-[11px] opacity-75">大红烫金贺岁特刊</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPosterTheme('warm-polaroid')}
-                      className={`rounded-xl border-2 p-3 text-left ${
-                        posterTheme === 'warm-polaroid'
-                          ? 'border-[#B8251E] bg-[#FFF0EE] text-[#9F1D18]'
-                          : 'border-[#EAD9C8] bg-white'
-                      }`}
-                    >
-                      <div className="text-sm font-black">🎞️ 暖光拍立得墙</div>
-                      <div className="mt-1 text-[11px] opacity-75">温馨米白倾角相片墙</div>
-                    </button>
+                    {POSTER_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPosterTheme(opt.id)}
+                        className={`rounded-xl border-2 p-2.5 text-left transition ${
+                          posterTheme === opt.id
+                            ? 'border-[#B8251E] bg-[#FFF0EE] text-[#9F1D18]'
+                            : 'border-[#EAD9C8] bg-white text-[#3D2B24]'
+                        }`}
+                      >
+                        <div className={`mb-1.5 h-2.5 w-full rounded-full bg-gradient-to-r ${opt.swatch}`} />
+                        <div className="text-xs font-black sm:text-sm">{opt.name}</div>
+                        <div className="mt-0.5 text-[11px] opacity-75">{opt.desc}</div>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
