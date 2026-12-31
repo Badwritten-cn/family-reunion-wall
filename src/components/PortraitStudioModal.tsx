@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Check,
   Copy,
@@ -10,6 +12,7 @@ import {
   LayoutGrid,
   Move,
   RefreshCw,
+  Send,
   Sparkles,
   Trash2,
   Users,
@@ -26,7 +29,7 @@ import {
   type StudioLayer,
   type StudioSticker,
 } from '../types/family';
-import { isMobileDevice, isWeChatBrowser } from '../utils/imageProcess';
+import { compressDataUrlToJpeg, isMobileDevice, isWeChatBrowser } from '../utils/imageProcess';
 import {
   buildAiPortraitPrompt,
   renderGroupPortraitCanvas,
@@ -38,6 +41,7 @@ interface PortraitStudioModalProps {
   familyTitle: string;
   photos: FamilyPhoto[];
   distanceNote?: string;
+  onPostToWall?: (jpegDataUrl: string, modeLabel: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -86,6 +90,7 @@ export function PortraitStudioModal({
   familyTitle,
   photos,
   distanceNote,
+  onPostToWall,
   onClose,
 }: PortraitStudioModalProps) {
   const [tab, setTab] = useState<'group' | 'poster' | 'ai'>('group');
@@ -100,6 +105,8 @@ export function PortraitStudioModal({
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [rendering, setRendering] = useState(false);
   const [resultImageUrl, setResultImageUrl] = useState<string>('');
+  const [postingBack, setPostingBack] = useState(false);
+  const [postedBackDone, setPostedBackDone] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -223,6 +230,51 @@ export function PortraitStudioModal({
     if (selectedStickerId === id) setSelectedStickerId('');
   };
 
+  const applyAllStyle = (style: PortraitCutStyle) => {
+    setLayers((prev) => prev.map((l) => ({ ...l, style })));
+  };
+
+  const dressAllWithRedScarf = () => {
+    const visible = layers.filter((l) => l.visible);
+    const nonAuto = stickers.filter((s) => !s.id.startsWith('auto-scarf-'));
+    const scarves: StudioSticker[] = visible.map((l) => ({
+      id: `auto-scarf-${l.photoId}`,
+      kind: 'red-scarf',
+      x: l.x,
+      y: Math.min(0.86, l.y + 0.08 * l.scale),
+      scale: Number((0.76 * l.scale).toFixed(2)),
+      rotation: 0,
+    }));
+    setStickers([...nonAuto, ...scarves]);
+    if (scarves[0]) setSelectedStickerId(scarves[0].id);
+  };
+
+  const nudgeLayer = (photoId: string, dx: number, dy: number) => {
+    setLayers((prev) =>
+      prev.map((l) =>
+        l.photoId === photoId
+          ? {
+              ...l,
+              x: Math.max(0.06, Math.min(0.94, l.x + dx)),
+              y: Math.max(0.18, Math.min(0.88, l.y + dy)),
+            }
+          : l
+      )
+    );
+  };
+
+  const handlePostBackToWall = async () => {
+    if (!resultImageUrl || !onPostToWall || postingBack) return;
+    setPostingBack(true);
+    try {
+      const jpeg = await compressDataUrlToJpeg(resultImageUrl, 1600, 0.88);
+      await onPostToWall(jpeg, tab === 'poster' ? '新春团圆海报' : '同框全家福成品');
+      setPostedBackDone(true);
+    } finally {
+      setPostingBack(false);
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent, layer: StudioLayer) => {
     if (tab !== 'group') return;
     e.preventDefault();
@@ -295,6 +347,7 @@ export function PortraitStudioModal({
               width: 2400,
               height: 1600,
             });
+      setPostedBackDone(false);
       setResultImageUrl(canvas.toDataURL('image/png'));
     } finally {
       setRendering(false);
@@ -563,6 +616,36 @@ export function PortraitStudioModal({
                     </div>
                   </div>
 
+                  {/* One-Click Magic Presets */}
+                  <div>
+                    <span className="mb-1.5 block text-xs font-bold text-[#7D665B]">
+                      ⚡ 一键快捷魔法（长辈最省心）
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={dressAllWithRedScarf}
+                        className="rounded-xl border border-[#E7BC66] bg-[#FFF7E2] px-2 py-2 text-xs font-black text-[#9F1D18] transition hover:bg-[#FFEBB8]"
+                      >
+                        🧣 全员戴红围巾
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyAllStyle('soft-halo')}
+                        className="rounded-xl border border-[#EAD9C8] bg-white px-2 py-2 text-xs font-bold text-[#4A3830] hover:border-[#B8251E]"
+                      >
+                        🏮 全员柔光融入
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyAllStyle('gold-medallion')}
+                        className="rounded-xl border border-[#EAD9C8] bg-white px-2 py-2 text-xs font-bold text-[#4A3830] hover:border-[#B8251E]"
+                      >
+                        🟡 全员鎏金圆框
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Family Members Strip */}
                   <div>
                     <span className="mb-1.5 block text-xs font-bold text-[#7D665B]">
@@ -662,6 +745,45 @@ export function PortraitStudioModal({
                             {st.label}
                           </button>
                         ))}
+                      </div>
+
+                      {/* Touch-Friendly Fine Position Nudge */}
+                      <div className="flex items-center justify-between rounded-xl bg-[#FAF6F0] px-2.5 py-2">
+                        <span className="text-[11px] font-bold text-[#6B5549]">手机防误触微调站位</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => nudgeLayer(selectedLayer.photoId, -0.025, 0)}
+                            className="rounded-md border border-[#DFCBB7] bg-white p-1.5 active:bg-[#FEECEB]"
+                            title="左移"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => nudgeLayer(selectedLayer.photoId, 0, -0.025)}
+                            className="rounded-md border border-[#DFCBB7] bg-white p-1.5 active:bg-[#FEECEB]"
+                            title="上移"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => nudgeLayer(selectedLayer.photoId, 0, 0.025)}
+                            className="rounded-md border border-[#DFCBB7] bg-white p-1.5 active:bg-[#FEECEB]"
+                            title="下移"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => nudgeLayer(selectedLayer.photoId, 0.025, 0)}
+                            className="rounded-md border border-[#DFCBB7] bg-white p-1.5 active:bg-[#FEECEB]"
+                            title="右移"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Scale Slider */}
@@ -883,18 +1005,29 @@ export function PortraitStudioModal({
                   ? '📱 微信 / 手机端：直接【长按上方图片】即可保存到手机相册或转发给家族群！'
                   : '💻 电脑端点击下方按钮直接下载打印级高清 PNG；手机端可直接长按图片保存。'}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setResultImageUrl('')}
-                  className="flex-1 rounded-xl border-2 border-[#EAD9C8] bg-white py-3 text-sm font-bold text-[#4A3830]"
+                  className="rounded-xl border-2 border-[#EAD9C8] bg-white px-4 py-3 text-xs font-bold text-[#4A3830] sm:text-sm"
                 >
                   返回微调
                 </button>
+                {onPostToWall && (
+                  <button
+                    type="button"
+                    onClick={handlePostBackToWall}
+                    disabled={postingBack || postedBackDone}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#E7BC66] bg-[#FFF5DF] px-3 py-3 text-xs font-black text-[#8A4D0D] disabled:opacity-60 sm:text-sm"
+                  >
+                    {postedBackDone ? <Check className="h-4 w-4 text-green-700" /> : <Send className="h-4 w-4" />}
+                    {postedBackDone ? '已贴回照片墙' : postingBack ? '正在贴回...' : '贴回照片墙共享'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleDirectDownload}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B8251E] py-3 text-sm font-black text-white"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B8251E] px-3 py-3 text-xs font-black text-white sm:text-sm"
                 >
                   <Download className="h-4 w-4" />
                   保存高清 PNG

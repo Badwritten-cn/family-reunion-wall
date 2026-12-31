@@ -9,6 +9,55 @@ export function isMobileDevice(): boolean {
 }
 
 /**
+ * Rotates a data URL clockwise by 90 degrees so elders can fix sideways photos in 1 tap.
+ */
+export function rotateImageDataUrl(dataUrl: string, degrees = 90): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const rad = (degrees * Math.PI) / 180;
+      const swap = Math.abs(degrees) % 180 === 90;
+      const w = swap ? img.naturalHeight : img.naturalWidth;
+      const h = swap ? img.naturalWidth : img.naturalHeight;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(rad);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      resolve(canvas.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => reject(new Error('图片旋转失败'));
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * Compresses a high-res PNG data URL into a crisp JPEG suitable for posting back to the cloud wall.
+ */
+export function compressDataUrlToJpeg(dataUrl: string, maxSide = 1600, quality = 0.88): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => reject(new Error('图片压缩失败'));
+    img.src = dataUrl;
+  });
+}
+
+/**
  * EXIF-safe client-side compression so 10MB+ iPhone/Android photos
  * upload fast over 4G and never OOM WeChat's embedded webview.
  */

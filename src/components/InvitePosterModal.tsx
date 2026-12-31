@@ -25,8 +25,9 @@ export function InvitePosterModal({
   const [posterUrl, setPosterUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const shareUrl =
+  const baseUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+  const shareUrl = showPasscode && passcode ? `${baseUrl}?code=${encodeURIComponent(passcode)}` : baseUrl;
 
   useEffect(() => {
     if (!open || !shareUrl) return;
@@ -121,9 +122,9 @@ export function InvitePosterModal({
       ctx.stroke();
 
       ctx.fillStyle = '#9F1D18';
-      ctx.font = '800 36px -apple-system, "PingFang SC", sans-serif';
+      ctx.font = '800 34px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(
-        showPasscode ? `🔑 家族进门暗号：${passcode}` : '🔑 家族进门暗号：请见微信群内通知',
+        showPasscode ? `✨ 扫码免输暗号直达（暗号：${passcode}）` : '🔑 家族进门暗号：请见微信群内通知',
         W / 2,
         pillY + 12
       );
@@ -131,7 +132,13 @@ export function InvitePosterModal({
       // 3-step easy elder guide
       ctx.fillStyle = '#5C4539';
       ctx.font = '700 28px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText('① 微信长按识别二维码   ② 输入暗号传照片   ③ 合成全家福', W / 2, pillY + 114);
+      ctx.fillText(
+        showPasscode
+          ? '① 微信长按识别直接进墙   ② 拍一张照片   ③ 合成全家福'
+          : '① 微信长按识别二维码   ② 输入暗号传照片   ③ 合成全家福',
+        W / 2,
+        pillY + 114
+      );
 
       ctx.fillStyle = '#8C7062';
       ctx.font = '500 24px -apple-system, "PingFang SC", sans-serif';
@@ -219,16 +226,21 @@ export function InvitePosterModal({
           {/* Options */}
           <div className="mt-4 space-y-3">
             <div className="flex items-center justify-between rounded-xl border border-[#EAD9C8] bg-white px-3.5 py-2.5">
-              <span className="text-xs font-bold text-[#3D2B24]">海报上直接印出家族暗号（{passcode}）</span>
+              <div>
+                <span className="text-xs font-bold text-[#3D2B24]">扫码免输暗号直达（推荐给长辈）</span>
+                <p className="text-[11px] text-[#7D665B]">
+                  {showPasscode ? `二维码已内置暗号 ${passcode}，长辈一扫即进` : '已隐藏暗号，扫码后需手动输入暗号'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowPasscode((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
                   showPasscode ? 'bg-[#B8251E] text-white' : 'bg-[#EFE5DA] text-[#5B473C]'
                 }`}
               >
                 {showPasscode ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                {showPasscode ? '已显示' : '已隐藏'}
+                {showPasscode ? '免输直达' : '需输暗号'}
               </button>
             </div>
 

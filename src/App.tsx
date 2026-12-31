@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   Compass,
   MapPin,
@@ -29,14 +31,26 @@ import { UploadModal } from './components/UploadModal';
 import { PortraitStudioModal } from './components/PortraitStudioModal';
 import { TvSlideshowModal } from './components/TvSlideshowModal';
 import { InvitePosterModal } from './components/InvitePosterModal';
+import { CelebrationBurst } from './components/CelebrationBurst';
 
-const SESSION_CODE_KEY = 'family-reunion-passcode-v1';
+const PASSCODE_STORAGE_KEY = 'family-reunion-passcode-v1';
 const HOMETOWN_STORAGE_KEY = 'family-reunion-hometown-v1';
+
+function readInitialPasscode(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get('code')?.trim();
+    if (urlCode) return urlCode;
+    return localStorage.getItem(PASSCODE_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 export default function App() {
   const [familyTitle, setFamilyTitle] = useState('2027 我们的家 · 云团圆');
   const [storageMode, setStorageMode] = useState<'supabase' | 'local'>('local');
-  const [passcode, setPasscode] = useState<string>(() => sessionStorage.getItem(SESSION_CODE_KEY) || '');
+  const [passcode, setPasscode] = useState<string>(() => readInitialPasscode());
   const [unlocked, setUnlocked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -49,7 +63,8 @@ export default function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [lightboxPhoto, setLightboxPhoto] = useState<FamilyPhoto | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [celebrateTick, setCelebrateTick] = useState(0);
 
   const [hometown, setHometown] = useState<string>(
     () => localStorage.getItem(HOMETOWN_STORAGE_KEY) || '成都'
@@ -57,6 +72,8 @@ export default function App() {
   const [manageMode, setManageMode] = useState(false);
   const [adminInput, setAdminInput] = useState('');
   const [toast, setToast] = useState('');
+  const touchStartXRef = useRef<number | null>(null);
+  const knownIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     try {
@@ -71,15 +88,20 @@ export default function App() {
     setTimeout(() => setToast(''), 2800);
   };
 
-  const refreshPhotos = useCallback(async (code: string) => {
-    setLoadingPhotos(true);
+  const refreshPhotos = useCallback(async (code: string, silent = false) => {
+    if (!silent) setLoadingPhotos(true);
     try {
       const list = await listFamilyPhotos(code);
+      if (silent && knownIdsRef.current.size > 0) {
+        const hasNew = list.some((p) => !knownIdsRef.current.has(p.id));
+        if (hasNew) showToast('✨ 刚刚有新家人入画啦！');
+      }
+      knownIdsRef.current = new Set(list.map((p) => p.id));
       setPhotos(list);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '加载照片失败');
+      if (!silent) showToast(err instanceof Error ? err.message : '加载照片失败');
     } finally {
-      setLoadingPhotos(false);
+      if (!silent) setLoadingPhotos(false);
     }
   }, []);
 
@@ -92,12 +114,27 @@ export default function App() {
       if (passcode) {
         const res = await verifyPasscode(passcode);
         if (res.ok) {
+          try {
+            localStorage.setItem(PASSCODE_STORAGE_KEY, passcode);
+          } catch {
+            // ignore
+          }
+          // Strip ?code= from URL after auto-unlock so address bar stays tidy
+          const url = new URL(window.location.href);
+          if (url.searchParams.has('code')) {
+            url.searchParams.delete('code');
+            window.history.replaceState({}, '', url.toString());
+          }
           setUnlocked(true);
           setIsAdmin(res.isAdmin);
           if (res.isAdmin) setAdminInput(passcode);
           await refreshPhotos(passcode);
         } else {
-          sessionStorage.removeItem(SESSION_CODE_KEY);
+          try {
+            localStorage.removeItem(PASSCODE_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
           setPasscode('');
         }
       }
@@ -106,10 +143,34 @@ export default function App() {
     init();
   }, [passcode, refreshPhotos]);
 
+  // Silent auto-refresh every 15s + instant sync when switching back to WeChat tab
+  useEffect(() => {
+    if (!unlocked || !passcode) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshPhotos(passcode, true);
+      }
+    }, 15000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPhotos(passcode, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [unlocked, passcode, refreshPhotos]);
+
   const handleVerify = async (code: string): Promise<boolean> => {
     const res = await verifyPasscode(code);
     if (!res.ok) return false;
-    sessionStorage.setItem(SESSION_CODE_KEY, code);
+    try {
+      localStorage.setItem(PASSCODE_STORAGE_KEY, code);
+    } catch {
+      // ignore
+    }
     setPasscode(code);
     setUnlocked(true);
     setIsAdmin(res.isAdmin);
@@ -120,8 +181,25 @@ export default function App() {
 
   const handleUpload = async (input: UploadPhotoInput) => {
     const saved = await uploadFamilyPhoto(passcode, input);
+    knownIdsRef.current.add(saved.id);
     setPhotos((prev) => [saved, ...prev]);
+    setCelebrateTick((t) => t + 1);
     showToast(`🎉 ${saved.memberName}（${saved.city}）已成功贴上团圆墙！`);
+  };
+
+  const handlePostPortraitToWall = async (jpegDataUrl: string, modeLabel: string) => {
+    const saved = await uploadFamilyPhoto(passcode, {
+      memberName: modeLabel,
+      relation: '全家福',
+      city: hometown,
+      blessing: distanceNote || '跨越山海，一家人整整齐齐过新年！',
+      category: 'moment',
+      imageDataUrl: jpegDataUrl,
+    });
+    knownIdsRef.current.add(saved.id);
+    setPhotos((prev) => [saved, ...prev]);
+    setCelebrateTick((t) => t + 1);
+    showToast(`🎊 ${modeLabel}已置顶贴回照片墙，全家人打开就能保存！`);
   };
 
   const handleDelete = async (photo: FamilyPhoto) => {
@@ -160,6 +238,27 @@ export default function App() {
     if (filterCat === 'all') return photos;
     return photos.filter((p) => p.category === filterCat);
   }, [photos, filterCat]);
+
+  const lightboxPhoto =
+    lightboxIndex !== null && filteredPhotos[lightboxIndex] ? filteredPhotos[lightboxIndex] : null;
+
+  // Keyboard navigation for Lightbox
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowLeft') {
+        setLightboxIndex((i) =>
+          i === null ? null : (i - 1 + filteredPhotos.length) % filteredPhotos.length
+        );
+      }
+      if (e.key === 'ArrowRight') {
+        setLightboxIndex((i) => (i === null ? null : (i + 1) % filteredPhotos.length));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex, filteredPhotos.length]);
 
   if (booting) {
     return (
@@ -416,20 +515,40 @@ export default function App() {
 
         {/* Empty State */}
         {filteredPhotos.length === 0 ? (
-          <div className="rounded-3xl border-2 border-dashed border-[#DFCBB7] bg-white/80 p-10 text-center">
-            <p className="text-base font-bold text-[#5B473C]">这一类还没有家人上传照片</p>
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#B8251E] px-5 py-3 text-sm font-black text-white"
-            >
-              <Camera className="h-4 w-4" />
-              我来发第一张
-            </button>
+          <div className="mx-auto max-w-xl rounded-3xl border-2 border-dashed border-[#DFB99B] bg-gradient-to-b from-[#FFFDF9] to-[#FFF5E8] p-8 text-center shadow-xs sm:p-10">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FEECEB] text-3xl">
+              🏮
+            </div>
+            <h3 className="mt-4 text-xl font-black text-[#231A16]">
+              {photos.length === 0 ? '团圆照片墙虚位以待，快来点亮第一张！' : '这一类还没有家人上传照片'}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#6B5549]">
+              {photos.length === 0
+                ? '你可以先拍一张自己的照片暖暖场，再把带二维码的邀请海报发进家族微信群，等各地家人传齐了就能一键生成同框全家福。'
+                : '点下面按钮拍一张，或者切回「全部」看看其他家人的新春瞬间。'}
+            </p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#B8251E] px-6 py-3.5 text-sm font-black text-white shadow-md"
+              >
+                <Camera className="h-4 w-4" />
+                我来拍全家的第一张
+              </button>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[#E7BC66] bg-[#FFF8E7] px-6 py-3.5 text-sm font-black text-[#8A500E]"
+              >
+                <QrCode className="h-4 w-4" />
+                先发扫码海报叫家人
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredPhotos.map((photo) => {
+            {filteredPhotos.map((photo, idx) => {
               const cat = CATEGORY_META[photo.category] || CATEGORY_META.portrait;
               return (
                 <article
@@ -450,9 +569,9 @@ export default function App() {
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => setLightboxPhoto(photo)}
+                    onClick={() => setLightboxIndex(idx)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') setLightboxPhoto(photo);
+                      if (e.key === 'Enter') setLightboxIndex(idx);
                     }}
                     className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-xl bg-[#F4ECE2]"
                   >
@@ -514,28 +633,78 @@ export default function App() {
         </div>
       </div>
 
-      {/* Photo Lightbox */}
-      {lightboxPhoto && (
+      {/* Swipeable & Navigable Photo Lightbox */}
+      {lightboxPhoto && lightboxIndex !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-          onClick={() => setLightboxPhoto(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-5"
+          onClick={() => setLightboxIndex(null)}
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null || filteredPhotos.length <= 1) return;
+            const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (Math.abs(dx) > 45) {
+              setLightboxIndex((i) =>
+                i === null
+                  ? null
+                  : dx > 0
+                  ? (i - 1 + filteredPhotos.length) % filteredPhotos.length
+                  : (i + 1) % filteredPhotos.length
+              );
+            }
+          }}
         >
           <div
             className="relative max-h-[90vh] w-full max-w-lg overflow-hidden rounded-3xl bg-[#FDF8F2] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="absolute left-3 top-3 z-10 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white">
+              {lightboxIndex + 1} / {filteredPhotos.length}
+            </div>
             <button
               type="button"
-              onClick={() => setLightboxPhoto(null)}
+              onClick={() => setLightboxIndex(null)}
               className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white"
             >
               <X className="h-4 w-4" />
             </button>
-            <img
-              src={lightboxPhoto.imageUrl}
-              alt={lightboxPhoto.memberName}
-              className="max-h-[64vh] w-full bg-[#231A16] object-contain"
-            />
+
+            <div className="relative bg-[#231A16]">
+              <img
+                src={lightboxPhoto.imageUrl}
+                alt={lightboxPhoto.memberName}
+                className="max-h-[62vh] w-full object-contain"
+              />
+              {filteredPhotos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex(
+                        (lightboxIndex - 1 + filteredPhotos.length) % filteredPhotos.length
+                      )
+                    }
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/55 p-2 text-white hover:bg-black/75"
+                    aria-label="上一张"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex((lightboxIndex + 1) % filteredPhotos.length)
+                    }
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/55 p-2 text-white hover:bg-black/75"
+                    aria-label="下一张"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <strong className="text-xl font-black">{lightboxPhoto.memberName}</strong>
@@ -546,10 +715,15 @@ export default function App() {
               <p className="mt-2.5 text-sm leading-relaxed text-[#4A3830]">
                 “{lightboxPhoto.blessing}”
               </p>
+              {filteredPhotos.length > 1 && (
+                <p className="mt-2 text-[11px] text-[#8C7062]">左右滑动或点箭头可翻看其他家人照片</p>
+              )}
             </div>
           </div>
         </div>
       )}
+
+      <CelebrationBurst trigger={celebrateTick} />
 
       {/* Modals */}
       <UploadModal
@@ -563,6 +737,7 @@ export default function App() {
         familyTitle={familyTitle}
         photos={photos}
         distanceNote={distanceNote}
+        onPostToWall={handlePostPortraitToWall}
         onClose={() => setStudioOpen(false)}
       />
 

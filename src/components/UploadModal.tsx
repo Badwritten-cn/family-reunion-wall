@@ -1,8 +1,27 @@
 import { useRef, useState } from 'react';
-import { Camera, Check, ImagePlus, MapPin, Sparkles, User, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, MapPin, RotateCw, Sparkles, User, X } from 'lucide-react';
 import { CATEGORY_META, type PhotoCategory } from '../types/family';
-import { compressPhotoFile } from '../utils/imageProcess';
+import { compressPhotoFile, rotateImageDataUrl } from '../utils/imageProcess';
 import type { UploadPhotoInput } from '../services/storage';
+
+const PROFILE_STORAGE_KEY = 'family-reunion-profile-v1';
+
+function loadSavedProfile(): { memberName: string; relation: string; city: string } {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        memberName: typeof p.memberName === 'string' ? p.memberName : '',
+        relation: typeof p.relation === 'string' ? p.relation : '家人',
+        city: typeof p.city === 'string' ? p.city : '',
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { memberName: '', relation: '家人', city: '' };
+}
 
 interface UploadModalProps {
   open: boolean;
@@ -21,9 +40,10 @@ const QUICK_BLESSINGS = [
 
 export function UploadModal({ open, onClose, onSubmit }: UploadModalProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [memberName, setMemberName] = useState('');
-  const [relation, setRelation] = useState('家人');
-  const [city, setCity] = useState('');
+  const initialProfile = loadSavedProfile();
+  const [memberName, setMemberName] = useState(initialProfile.memberName);
+  const [relation, setRelation] = useState(initialProfile.relation);
+  const [city, setCity] = useState(initialProfile.city);
   const [blessing, setBlessing] = useState('');
   const [category, setCategory] = useState<PhotoCategory>('portrait');
   const [previewDataUrl, setPreviewDataUrl] = useState<string>('');
@@ -43,6 +63,20 @@ export function UploadModal({ open, onClose, onSubmit }: UploadModalProps) {
       setPreviewDataUrl(compressed);
     } catch (err) {
       setError(err instanceof Error ? err.message : '图片处理失败，请重试');
+    } finally {
+      setCompressing(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRotatePreview = async () => {
+    if (!previewDataUrl || compressing) return;
+    setCompressing(true);
+    try {
+      const rotated = await rotateImageDataUrl(previewDataUrl, 90);
+      setPreviewDataUrl(rotated);
+    } catch {
+      setError('旋转失败，请重试');
     } finally {
       setCompressing(false);
     }
@@ -66,6 +100,20 @@ export function UploadModal({ open, onClose, onSubmit }: UploadModalProps) {
     setSubmitting(true);
     setError('');
     try {
+      // Save profile for frictionless multi-photo uploads
+      try {
+        localStorage.setItem(
+          PROFILE_STORAGE_KEY,
+          JSON.stringify({
+            memberName: memberName.trim(),
+            relation: relation.trim() || '家人',
+            city: city.trim(),
+          })
+        );
+      } catch {
+        // ignore
+      }
+
       await onSubmit({
         memberName: memberName.trim(),
         relation: relation.trim() || '家人',
@@ -74,7 +122,7 @@ export function UploadModal({ open, onClose, onSubmit }: UploadModalProps) {
         category,
         imageDataUrl: previewDataUrl,
       });
-      // Reset for next photo
+      // Reset photo & blessing while keeping name + city remembered!
       setPreviewDataUrl('');
       setBlessing('');
       onClose();
@@ -127,13 +175,24 @@ export function UploadModal({ open, onClose, onSubmit }: UploadModalProps) {
                   alt="已选照片预览"
                   className="mx-auto max-h-64 w-full object-contain"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="absolute bottom-3 right-3 rounded-full bg-[#231A16]/85 px-3.5 py-1.5 text-xs font-bold text-white"
-                >
-                  重拍 / 换一张
-                </button>
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRotatePreview}
+                    disabled={compressing}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#231A16]/85 px-3 py-1.5 text-xs font-bold text-[#FDE7B2]"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    旋转 90°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="rounded-full bg-[#231A16]/85 px-3.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    换一张
+                  </button>
+                </div>
               </div>
             ) : (
               <button
