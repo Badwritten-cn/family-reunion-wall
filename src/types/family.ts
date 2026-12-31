@@ -41,6 +41,7 @@ export interface StudioLayer {
 }
 
 export type StickerKind =
+  | 'fu-goat'
   | 'red-scarf'
   | 'lantern'
   | 'gold-fu'
@@ -58,6 +59,7 @@ export interface StudioSticker {
 }
 
 export const STICKER_META: Record<StickerKind, { emoji: string; label: string }> = {
+  'fu-goat': { emoji: '🐑', label: '丁未福羊' },
   'red-scarf': { emoji: '🧣', label: '喜庆红围巾' },
   lantern: { emoji: '🏮', label: '大红灯笼' },
   'gold-fu': { emoji: '🧧', label: '鎏金福字' },

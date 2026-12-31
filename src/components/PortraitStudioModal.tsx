@@ -62,6 +62,15 @@ const POSTER_OPTIONS: { id: PosterThemeId; name: string; desc: string; swatch: s
   { id: 'warm-polaroid', name: '🎞️ 暖光拍立得墙', desc: '温馨米白倾角相片墙', swatch: 'from-[#FAF2E6] to-[#C9963B]' },
 ];
 
+const GOAT_SUBTITLE_PRESETS = [
+  '丁未羊年 · 三阳开泰，阖家团圆',
+  '2027 喜气洋洋 · 跨越山海，此刻同框',
+  '吉羊送福 · 扬眉吐气，岁岁长安',
+  '三阳启泰 · 一家人整整齐齐过新年',
+  '羊年大吉 · 愿山河无恙，家人常安',
+  '祥羊纳福 · 虽隔千里，心聚一堂',
+];
+
 const STYLE_OPTIONS: { id: PortraitCutStyle; label: string }[] = [
   { id: 'smart-cutout', label: '✨ 智能去背' },
   { id: 'soft-halo', label: '🏮 柔光融入' },
@@ -107,7 +116,7 @@ export function PortraitStudioModal({
   const [tab, setTab] = useState<'group' | 'poster' | 'ai'>('group');
   const [scene, setScene] = useState<SceneThemeId>('courtyard');
   const [posterTheme, setPosterTheme] = useState<PosterThemeId>('magazine-red');
-  const [subtitle, setSubtitle] = useState('天南地北 · 一家人整整齐齐过新年');
+  const [subtitle, setSubtitle] = useState(GOAT_SUBTITLE_PRESETS[0]);
   const [layers, setLayers] = useState<StudioLayer[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [stickers, setStickers] = useState<StudioSticker[]>([]);
@@ -584,9 +593,11 @@ export function PortraitStudioModal({
           {/* Right / Bottom Controls Panel */}
           <aside className="flex max-h-[46vh] flex-col overflow-y-auto border-t border-[#EAD9C8] bg-[#FDF8F2] p-4 pb-safe lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
             <div className="space-y-4">
-              {/* Subtitle */}
+              {/* Subtitle + 2027 Goat Year Presets */}
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#7D665B]">全家福副标题题字</label>
+                <label className="mb-1 block text-xs font-bold text-[#7D665B]">
+                  全家福羊年贺词题字（可自定义或点下方一键套用）
+                </label>
                 <input
                   type="text"
                   maxLength={32}
@@ -594,6 +605,22 @@ export function PortraitStudioModal({
                   onChange={(e) => setSubtitle(e.target.value)}
                   className="w-full rounded-xl border border-[#DFCBB7] bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#B8251E]"
                 />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {GOAT_SUBTITLE_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSubtitle(preset)}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                        subtitle === preset
+                          ? 'border-[#B8251E] bg-[#B8251E] text-white'
+                          : 'border-[#E6D3BF] bg-white text-[#6B5549] hover:border-[#B8251E]'
+                      }`}
+                    >
+                      {preset.split(' · ')[0]}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {tab === 'group' ? (

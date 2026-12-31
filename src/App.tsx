@@ -25,13 +25,14 @@ import {
   verifyPasscode,
   type UploadPhotoInput,
 } from './services/storage';
-import { HOMETOWN_PRESETS, summarizeFamilyDistances } from './utils/cityDistance';
+import { summarizeFamilyDistances } from './utils/cityDistance';
 import { PasscodeGate } from './components/PasscodeGate';
 import { UploadModal } from './components/UploadModal';
 import { PortraitStudioModal } from './components/PortraitStudioModal';
 import { TvSlideshowModal } from './components/TvSlideshowModal';
 import { InvitePosterModal } from './components/InvitePosterModal';
 import { CelebrationBurst } from './components/CelebrationBurst';
+import { HometownPickerModal } from './components/HometownPickerModal';
 
 const PASSCODE_STORAGE_KEY = 'family-reunion-passcode-v1';
 const HOMETOWN_STORAGE_KEY = 'family-reunion-hometown-v1';
@@ -63,6 +64,7 @@ export default function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [hometownPickerOpen, setHometownPickerOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [celebrateTick, setCelebrateTick] = useState(0);
 
@@ -443,20 +445,16 @@ export default function App() {
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4D0BA] bg-white px-3 py-1.5 text-xs font-bold text-[#5B473C]">
+              <button
+                type="button"
+                onClick={() => setHometownPickerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#E4D0BA] bg-white px-3 py-1.5 text-xs font-bold text-[#5B473C] transition hover:border-[#B8251E]"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#B8251E]" />
                 <span>老家坐标：</span>
-                <select
-                  value={hometown}
-                  onChange={(e) => setHometown(e.target.value)}
-                  className="bg-transparent font-black text-[#B8251E] outline-none"
-                >
-                  {HOMETOWN_PRESETS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <strong className="text-[#B8251E]">{hometown}</strong>
+                <span className="text-[10px] text-[#9B8578]">切换 ▾</span>
+              </button>
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -748,6 +746,16 @@ export default function App() {
         photoCount={photos.length}
         cities={cities}
         onClose={() => setInviteOpen(false)}
+      />
+
+      <HometownPickerModal
+        open={hometownPickerOpen}
+        currentHometown={hometown}
+        onSelect={(city) => {
+          setHometown(city);
+          showToast(`📍 老家坐标已切换为「${city}」`);
+        }}
+        onClose={() => setHometownPickerOpen(false)}
       />
 
       <TvSlideshowModal

@@ -24,7 +24,63 @@ function drawStudioSticker(
   ctx.shadowBlur = 16;
   ctx.shadowOffsetY = 6;
 
-  if (sticker.kind === 'red-scarf') {
+  if (sticker.kind === 'fu-goat') {
+    // 🐑 Festive 2027 Year of the Goat Mascot Medallion
+    const r = base * 0.58;
+    ctx.fillStyle = '#C9201A';
+    ctx.strokeStyle = '#F5CE78';
+    ctx.lineWidth = Math.max(3, base * 0.045);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy cloud wool crown + cute goat face
+    ctx.fillStyle = '#FFF8EC';
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI + (i / 5) * Math.PI;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.36, -r * 0.24 + Math.sin(a) * r * 0.18, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Golden curled horns
+    ctx.strokeStyle = '#F5CE78';
+    ctx.lineWidth = Math.max(3, base * 0.055);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-r * 0.32, -r * 0.35, r * 0.18, Math.PI * 0.3, Math.PI * 1.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(r * 0.32, -r * 0.35, r * 0.18, -Math.PI * 0.4, Math.PI * 0.7);
+    ctx.stroke();
+
+    // Face
+    ctx.fillStyle = '#FCE6CB';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.08, r * 0.34, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#231A16';
+    ctx.beginPath();
+    ctx.arc(-r * 0.12, r * 0.04, r * 0.05, 0, Math.PI * 2);
+    ctx.arc(r * 0.12, r * 0.04, r * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#A8261E';
+    ctx.lineWidth = Math.max(2, base * 0.03);
+    ctx.beginPath();
+    ctx.arc(0, r * 0.12, r * 0.1, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    // Bottom gold ribbon "羊年大吉"
+    ctx.fillStyle = '#F5CE78';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.72, r * 0.46, r * 1.44, r * 0.42, r * 0.2);
+    ctx.fill();
+    ctx.fillStyle = '#8F1612';
+    ctx.font = `900 ${Math.round(r * 0.28)}px -apple-system, "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('羊年大吉', 0, r * 0.67);
+  } else if (sticker.kind === 'red-scarf') {
     ctx.fillStyle = '#D62822';
     ctx.strokeStyle = '#991410';
     ctx.lineWidth = Math.max(2, base * 0.025);
@@ -278,10 +334,10 @@ export function drawFestiveBackdrop(
       ctx.strokeRect(x, H * 0.14, W * 0.16, H * 0.58);
     }
 
-    // Left & Right decorative mini couplets
+    // Left & Right 2027 Year of the Goat decorative spring couplets
     const couplets: [number, string[]][] = [
-      [W * 0.055, ['合', '家', '欢', '乐']],
-      [W * 0.945, ['岁', '岁', '平', '安']],
+      [W * 0.055, ['三', '阳', '开', '泰']],
+      [W * 0.945, ['喜', '气', '洋', '洋']],
     ];
     couplets.forEach(([cx, chars]) => {
       const cw = W * 0.048;
@@ -385,9 +441,9 @@ export function drawFestiveBackdrop(
     ctx.fillStyle = '#FDF6E9';
     ctx.font = '900 34px serif';
     ctx.textAlign = 'center';
-    ctx.fillText('新', W - 114, 118);
-    ctx.fillText('春', W - 114, 156);
-    ctx.fillText('禧', W - 114, 194);
+    ctx.fillText('丁', W - 114, 118);
+    ctx.fillText('未', W - 114, 156);
+    ctx.fillText('吉', W - 114, 194);
   } else {
     // ❄️ Warm Winter Lattice Window + Snowflakes + Red Plum Blossoms
     const dusk = ctx.createLinearGradient(0, 0, 0, H);
